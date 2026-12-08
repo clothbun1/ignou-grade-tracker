@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1d4ed8">
+  <title>IGNOU Percentage Calculator (30:70) &amp; Grade-Card Tracker — Unofficial Tool</title>
+  <meta name="description" content="Calculate IGNOU 30:70 grade-card percentage with separate assignment and TEE pass checks, 50-mark rounding, practicals, and credit weighting. Saved privately in your browser with zero login.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_IN">
+  <meta property="og:site_name" content="IGNOU Grade-Card Tracker">
+  <meta property="og:title" content="IGNOU Percentage Calculator (30:70) &amp; Grade-Card Tracker">
+  <meta property="og:description" content="Free unofficial IGNOU 30:70 calculator &amp; semester tracker. Checks assignment, TEE, and practical passing marks separately, tracks credits, and saves progress privately on your phone.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="IGNOU Percentage Calculator (30:70) &amp; Grade-Card Tracker">
+  <meta name="twitter:description" content="Unofficial IGNOU 30:70 calculator with separate pass checks (including 18/50), credit-weighted percentage, and browser JSON backup. Zero login required.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="disclaimer-bar" role="note">
+    <div class="container disclaimer-inner">
+      <strong>Unofficial Student Tool:</strong> Verify final marks, passing rules, and deadline extensions on
+      <a href="https://gradecard.ignou.ac.in/" target="_blank" rel="noopener noreferrer">gradecard.ignou.ac.in</a> and
+      <a href="https://www.ignou.ac.in/" target="_blank" rel="noopener noreferrer">ignou.ac.in</a>.
+      All data stays on your device in browser storage—nothing is uploaded to any server.
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1>IGNOU Degree &amp; Grade-Card Tracker</h1>
+        <p class="subtitle">30:70 weightage, separate pass checks, practicals, and credit-weighted percentage—saved privately on your phone.</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="export-btn" class="btn btn-secondary">Export Backup</button>
+        <label for="import-input" class="btn btn-secondary btn-file">Import Backup</label>
+        <input type="file" id="import-input" accept="application/json,.json" hidden>
+        <button type="button" id="clear-btn" class="btn btn-ghost">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="status-toast" class="toast" aria-live="polite" hidden></div>
+
+    <!-- Summary KPIs -->
+    <section class="summary-grid" aria-label="Degree Summary">
+      <div class="kpi-card kpi-primary">
+        <span class="kpi-label">Credit-Weighted Percentage</span>
+        <div class="kpi-value-row">
+          <strong id="overall-pct" class="kpi-value">--%</strong>
+          <span id="division-badge" class="badge badge-neutral">No graded courses</span>
+        </div>
+        <p id="graded-meta" class="kpi-sub">Add marks below to calculate across graded credits.</p>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Earned / Planned Credits</span>
+        <div class="kpi-value-row">
+          <strong id="credits-summary" class="kpi-value">0 / 0</strong>
+          <span id="course-counts" class="kpi-sub-inline">0 courses</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div id="credits-progress" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <p id="status-breakdown" class="kpi-sub">Passed: 0 &middot; Action Needed: 0 &middot; Pending: 0</p>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Active Pass Rules</span>
+        <strong id="active-rules-label" class="kpi-value-sm">UG Defaults (35% Theory / 35% Assign)</strong>
+        <p id="active-rules-detail" class="kpi-sub">50-mark exams round passing score up (18/50).</p>
+      </div>
+    </section>
+
+    <!-- Programme Settings & Cycle Deadlines -->
+    <section class="panels-grid" aria-label="Programme and Cycle Settings">
+      <div class="card">
+        <div class="card-header">
+          <h2>1. Programme &amp; Pass Rules</h2>
+          <div class="segmented" role="group" aria-label="Programme Level">
+            <button type="button" id="level-ug" class="seg-btn active" data-level="UG">UG (BA/BCom/BSc/BCA)</button>
+            <button type="button" id="level-pg" class="seg-btn" data-level="PG">PG (MA/MCom/MBA/MCA)</button>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <label class="field">
+            <span>Target Overall % (for TEE Helper)</span>
+            <input type="number" id="target-pct" min="40" max="95" step="1" value="60">
+          </label>
+          <label class="field">
+            <span>Assignment Min % (Optional Override)</span>
+            <input type="number" id="override-assign" min="1" max="100" step="1" placeholder="Default: 35%">
+          </label>
+          <label class="field">
+            <span>TEE Theory Min % (Optional Override)</span>
+            <input type="number" id="override-tee" min="1" max="100" step="1" placeholder="Default: 35%">
+          </label>
+          <label class="field">
+            <span>Practical / Project Min % (Override)</span>
+            <input type="number" id="override-practical" min="1" max="100" step="1" placeholder="Default: 40%">
+          </label>
+          <label class="field">
+            <span>Course Aggregate Min % (Override)</span>
+            <input type="number" id="override-agg" min="1" max="100" step="1" placeholder="Default: 40%">
+          </label>
+        </div>
+        <p class="hint">Leave overrides blank to use standard UG (35% Assign / 35% TEE / 40% Practical / 40% Total) or PG (40% Assign / 40% TEE / 50% Practical / 40% Total) rules. You can also override an individual course.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>2. My Cycle Deadlines</h2>
+          <select id="cycle-select" aria-label="Exam Cycle">
+            <option value="June TEE Cycle">June TEE Cycle</option>
+            <option value="December TEE Cycle">December TEE Cycle</option>
+          </select>
+        </div>
+
+        <div class="deadlines-list">
+          <div class="deadline-row">
+            <label for="date-assignment">Assignment Submission</label>
+            <div class="deadline-input-wrap">
+              <input type="date" id="date-assignment">
+              <span id="countdown-assignment" class="countdown-pill">Set date</span>
+            </div>
+          </div>
+          <div class="deadline-row">
+            <label for="date-examform">Exam Form Deadline</label>
+            <div class="deadline-input-wrap">
+              <input type="date" id="date-examform">
+              <span id="countdown-examform" class="countdown-pill">Set date</span>
+            </div>
+          </div>
+          <div class="deadline-row">
+            <label for="date-rereg">Re-Registration Target</label>
+            <div class="deadline-input-wrap">
+              <input type="date" id="date-rereg">
+              <span id="countdown-rereg" class="countdown-pill">Set date</span>
+            </div>
+          </div>
+        </div>
+        <p class="hint">IGNOU frequently extends dates—enter your Regional Centre's latest dates here so nothing goes stale.</p>
+      </div>
+    </section>
+
+    <!-- Semesters & Courses -->
+    <section class="tracker-section" aria-label="Semester and Course Tracker">
+      <div class="tracker-toolbar">
+        <div>
+          <h2>3. Semesters &amp; Grade Card</h2>
+          <p class="hint">Each component is checked separately—high assignment marks never hide a failed theory or practical paper.</p>
+        </div>
+        <button type="button" id="add-semester-btn" class="btn btn-primary">+ Add Semester / Year</button>
+      </div>
+
+      <div id="sample-banner" class="info-banner" hidden>
+        <span>Sample courses loaded so you can see how 30:70 and 50-mark pass rules work. Edit them or click <strong>Reset</strong> to start empty.</span>
+        <button type="button" id="dismiss-sample-btn" class="btn-link">Hide note</button>
+      </div>
+
+      <div id="semesters-container" class="semesters-container"></div>
+    </section>
+
+    <!-- Non-intrusive Resource Card -->
+    <section class="resource-card" aria-label="Study Resources">
+      <div class="resource-header">
+        <div>
+          <span class="resource-tag">Student Study Resources</span>
+          <h2>Need IGNOU Guidebooks, Solved Assignments, or Project Help?</h2>
+          <p class="hint">Clean publisher links for IGNOU reference material (no popups; optional partner links).</p>
+        </div>
+      </div>
+      <div class="resource-links">
+        <a href="https://www.neerajbooks.com/" target="_blank" rel="noopener noreferrer" class="resource-item">
+          <strong>Neeraj Publications</strong>
+          <span>Chapter-wise IGNOU guides &amp; previous papers</span>
+        </a>
+        <a href="https://www.gullybaba.com/" target="_blank" rel="noopener noreferrer" class="resource-item">
+          <strong>Gullybaba Books</strong>
+          <span>IGNOU help books, assignments &amp; project synopses</span>
+        </a>
+        <a href="https://www.amazon.in/s?k=ignou+books" target="_blank" rel="noopener noreferrer" class="resource-item">
+          <strong>Amazon India (IGNOU Books)</strong>
+          <span>Search guides by exact IGNOU course code</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Short Practical Guide -->
+    <section class="card faq-card" aria-label="How Calculation Works">
+      <h2>How IGNOU Marks Are Calculated Here</h2>
+      <div class="faq-grid">
+        <div>
+          <h3>30:70 Weightage</h3>
+          <p>For standard theory courses, your Assignment percentage counts for 30% and Term-End Exam (TEE) counts for 70%. Both components must still pass independently.</p>
+        </div>
+        <div>
+          <h3>50-Mark Rounding Rule</h3>
+          <p>Passing marks are rounded up cleanly (for example, 35% of 50 is 17.5, so 18/50 passes while 17/50 fails). Select Max = 50 directly instead of doubling marks manually.</p>
+        </div>
+        <div>
+          <h3>Credit-Weighted Total</h3>
+          <p>Your final percentage weights each graded course by its credit value (4, 6, or 8 credits). Courses with pending marks are excluded until entered.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Built for Indian students by <a href="https://www.youtube.com/@IGNOU_BABA" target="_blank" rel="noopener noreferrer">@IGNOU_BABA</a> &middot; Updates on <a href="https://x.com/CivilLearning1" target="_blank" rel="noopener noreferrer">@CivilLearning1</a></p>
+      <p>100% browser-based &middot; Export a JSON backup before clearing phone storage.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
